@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Respiration Guidée — Anti-Bégaiement</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Literata:ital,wght@0,200;0,300;0,400;1,200;1,300&family=DM+Mono:wght@300;400&display=swap');
+
+  :root {
+    --bg: #060810;
+    --surface: #101520;
+    --border: #1e2a40;
+    --text: #eef4ff;
+    --muted: #8a9bbf;
+
+    /* Phase colors */
+    --inhale:  #6ec6f0;
+    --hold:    #f0c96e;
+    --exhale:  #6ef0b8;
+    --hold2:   #f07e6e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Literata', Georgia, serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* ── AMBIENT BG ── */
+  .ambient {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition: background 2s ease;
+  }
+
+  /* ── HEADER ── */
+  header {
+    width: 100%;
+    max-width: 680px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 20px 0;
+    position: relative;
+    z-index: 10;
+  }
+
+  .logo {
+    font-size: 0.9rem;
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .logo strong { color: var(--text); font-weight: 400; }
+
+  .session-info {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-align: right;
+  }
+
+  /* ── EXERCISE SELECTOR ── */
+  .ex-selector {
+    width: 100%;
+    max-width: 680px;
+    padding: 24px 20px 0;
+    position: relative;
+    z-index: 10;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .ex-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    padding: 7px 14px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.25s;
+    white-space: nowrap;
+  }
+
+  .ex-btn:hover { color: var(--text); border-color: var(--muted); }
+  .ex-btn.active { color: var(--bg); font-weight: 500; }
+
+  /* ── MAIN VISUAL AREA ── */
+  .visual-area {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px 20px;
+    width: 100%;
+  }
+
+  /* ── ORB ── */
+  .orb-wrap {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 40px;
+  }
+
+  /* Ripple rings */
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .ripple-1 { inset: -30px; animation: ripple 3s ease-out infinite; }
+  .ripple-2 { inset: -55px; animation: ripple 3s ease-out infinite 0.6s; }
+  .ripple-3 { inset: -80px; animation: ripple 3s ease-out infinite 1.2s; }
+
+  @keyframes ripple {
+    0%   { opacity: 0.25; transform: scale(0.85); }
+    100% { opacity: 0;    transform: scale(1.1); }
+  }
+
+  /* Main orb */
+  .orb {
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+    transition: transform 0s linear;
+    will-change: transform;
+    background: radial-gradient(circle at 40% 35%, rgba(255,255,255,0.08), transparent 60%),
+                var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: 0 0 0 0 transparent;
+  }
+
+  .orb-phase-label {
+    font-size: 0.65rem;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    transition: color 0.5s;
+  }
+
+  .orb-countdown {
+    font-family: 'Literata', serif;
+    font-size: 3.6rem;
+    font-weight: 200;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--text);
+    transition: color 0.5s;
+  }
+
+  .orb-instruction {
+    font-size: 0.7rem;
+    font-style: italic;
+    color: #a8b8d8;
+    letter-spacing: 0.04em;
+    transition: color 0.5s;
+    text-align: center;
+    padding: 0 20px;
+  }
+
+  /* ── ARC TIMER ── */
+  .arc-svg {
+    position: absolute;
+    inset: -10px;
+    width: calc(100% + 20px);
+    height: calc(100% + 20px);
+    pointer-events: none;
+  }
+
+  .arc-track {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 3;
+  }
+
+  .arc-progress {
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+    transition: stroke 0.5s;
+    transform-origin: center;
+    transform: rotate(-90deg);
+  }
+
+  /* ── PHASE STRIP ── */
+  .phase-strip {
+    display: flex;
+    gap: 0;
+    width: 100%;
+    max-width: 500px;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 32px;
+    height: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .phase-seg {
+    height: 100%;
+    transition: opacity 0.3s;
+    opacity: 0.25;
+    position: relative;
+  }
+
+  .phase-seg.active { opacity: 1; }
+  .phase-seg.done   { opacity: 0.5; }
+
+  /* ── INSTRUCTION CARD ── */
+  .instruction-card {
+    width: 100%;
+    max-width: 500px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    position: relative;
+    z-index: 10;
+  }
+
+  .instr-title {
+    font-size: 1.3rem;
+    font-weight: 300;
+    letter-spacing: -0.01em;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+
+  .instr-desc {
+    font-size: 0.78rem;
+    color: #a8b8d8;
+    line-height: 1.8;
+    font-style: italic;
+  }
+
+  .instr-phases {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  .phase-tag {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    padding: 5px 10px;
+    border-radius: 100px;
+    border: 1px solid currentColor;
+    opacity: 0.7;
+  }
+
+  .phase-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    z-index: 10;
+    margin-bottom: 32px;
+  }
+
+  .play-btn {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem;
+    transition: all 0.25s;
+    background: var(--inhale);
+    color: var(--bg);
+    box-shadow: 0 0 30px rgba(110,198,240,0.25);
+  }
+
+  .play-btn:hover { transform: scale(1.07); box-shadow: 0 0 45px rgba(110,198,240,0.4); }
+  .play-btn.running { background: var(--exhale); box-shadow: 0 0 30px rgba(110,240,184,0.25); }
+
+  .ctrl-btn {
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .ctrl-btn:hover { border-color: var(--text); color: var(--text); }
+
+  /* ── CYCLE COUNTER ── */
+  .cycle-row {
+    display: flex;
+    gap: 20px;
+    position: relative;
+    z-index: 10;
+    margin-bottom: 32px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cycle-dots {
+    display: flex; gap: 8px;
+  }
+
+  .cycle-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.4s, transform 0.4s;
+  }
+
+  .cycle-dot.done {
+    background: var(--exhale);
+    transform: scale(1.2);
+  }
+
+  .cycle-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  /* ── SOUND TOGGLE ── */
+  .sound-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+    z-index: 10;
+    margin-bottom: 20px;
+  }
+
+  .sound-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  .toggle {
+    width: 38px; height: 20px;
+    background: var(--border);
+    border-radius: 100px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.3s;
+    border: none;
+  }
+
+  .toggle.on { background: var(--exhale); }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: white;
+    top: 3px; left: 3px;
+    transition: transform 0.25s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+
+  .toggle.on::after { transform: translateX(18px); }
+
+  /* ── TIP ── */
+  .tip-box {
+    width: 100%;
+    max-width: 500px;
+    border-left: 2px solid var(--inhale);
+    padding: 12px 16px;
+    background: rgba(110,198,240,0.04);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.72rem;
+    color: #a8b8d8;
+    line-height: 1.8;
+    position: relative;
+    z-index: 10;
+    margin-bottom: 40px;
+    font-style: italic;
+  }
+
+  .tip-box strong { color: var(--inhale); font-style: normal; }
+
+  /* ── COMPLETE FLASH ── */
+  .complete-flash {
+    position: fixed;
+    inset: 0;
+    background: rgba(110,240,184,0.08);
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .complete-flash.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="ambient" id="ambient"></div>
+<div class="complete-flash" id="completeFlash"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo"><strong>Respiration</strong> Guidée</div>
+  <div class="session-info" id="sessionInfo">0 cycles · 0:00</div>
+</header>
+
+<!-- EXERCISE SELECTOR -->
+<div class="ex-selector" id="exSelector"></div>
+
+<!-- VISUAL AREA -->
+<div class="visual-area">
+  <div class="orb-wrap">
+    <!-- Ripple rings -->
+    <div class="ripple ripple-1" id="ripple1"></div>
+    <div class="ripple ripple-2" id="ripple2"></div>
+    <div class="ripple ripple-3" id="ripple3"></div>
+
+    <!-- Arc SVG -->
+    <svg class="arc-svg" viewBox="0 0 280 280" id="arcSvg">
+      <circle class="arc-track" cx="140" cy="140" r="128"/>
+      <circle class="arc-progress" id="arcProgress" cx="140" cy="140" r="128"
+        stroke-dasharray="804" stroke-dashoffset="804"/>
+    </svg>
+
+    <!-- Orb -->
+    <div class="orb" id="orb">
+      <div class="orb-phase-label" id="phaseLabel">Prêt</div>
+      <div class="orb-countdown" id="countdown">—</div>
+      <div class="orb-instruction" id="phaseInstruction">Appuyez sur ▶ pour commencer</div>
+    </div>
+  </div>
+
+  <!-- Phase strip -->
+  <div class="phase-strip" id="phaseStrip"></div>
+</div>
+
+<!-- INSTRUCTION CARD -->
+<div class="instruction-card" id="instrCard">
+  <div class="instr-title" id="instrTitle">—</div>
+  <div class="instr-desc" id="instrDesc">—</div>
+  <div class="instr-phases" id="instrPhases"></div>
+</div>
+
+<!-- CONTROLS -->
+<div class="controls">
+  <button class="ctrl-btn" id="prevEx" title="Exercice précédent">◀</button>
+  <button class="play-btn" id="playBtn">▶</button>
+  <button class="ctrl-btn" id="nextEx" title="Exercice suivant">▶▶</button>
+</div>
+
+<!-- CYCLE DOTS -->
+<div class="cycle-row">
+  <span class="cycle-label">Cycles</span>
+  <div class="cycle-dots" id="cycleDots"></div>
+</div>
+
+<!-- SOUND TOGGLE -->
+<div class="sound-row">
+  <span class="sound-label">🔊 Sons de transition</span>
+  <button class="toggle on" id="soundToggle"></button>
+</div>
+
+<!-- TIP -->
+<div class="tip-box" id="tipBox">
+  <strong>💡 Conseil :</strong> La respiration contrôlée réduit la tension laryngée responsable des blocages. Pratiquez avant chaque session de parole.
+</div>
+
+<script>
+// ── EXERCISES ──
+const EXERCISES = [
+  {
+    id: 'box',
+    name: '📦 Cohérente (4-4-4-4)',
+    title: 'Respiration cohérente',
+    desc: 'Technique équilibrée utilisée par les orthophonistes. Régule le souffle et réduit l\'anxiété avant de parler.',
+    phases: [
+      { name: 'Inspirez',  dur: 4, color: '#6ec6f0', hint: 'Remplissez le ventre d\'abord' },
+      { name: 'Retenez',   dur: 4, color: '#f0c96e', hint: 'Restez détendu' },
+      { name: 'Expirez',   dur: 4, color: '#6ef0b8', hint: 'Videz doucement' },
+      { name: 'Pause',     dur: 4, color: '#f07e6e', hint: 'Poumons vides, calme' },
+    ],
+    cycles: 6,
+  },
+  {
+    id: '478',
+    name: '🌙 4-7-8 (relaxant)',
+    title: 'Technique 4-7-8',
+    desc: 'Puissante pour calmer le système nerveux avant une prise de parole stressante. Réduit les blocages liés à l\'anxiété.',
+    phases: [
+      { name: 'Inspirez',  dur: 4, color: '#6ec6f0', hint: 'Par le nez, ventre en avant' },
+      { name: 'Retenez',   dur: 7, color: '#f0c96e', hint: 'Langue contre le palais' },
+      { name: 'Expirez',   dur: 8, color: '#6ef0b8', hint: 'Par la bouche, son "fff"' },
+    ],
+    cycles: 4,
+  },
+  {
+    id: 'diaphragm',
+    name: '🫁 Diaphragmatique',
+    title: 'Respiration abdominale',
+    desc: 'Activation du diaphragme, le moteur de la parole. Une main sur le ventre doit monter à l\'inspiration.',
+    phases: [
+      { name: 'Inspirez',  dur: 5, color: '#6ec6f0', hint: 'Ventre sort, poitrine immobile' },
+      { name: 'Retenez',   dur: 2, color: '#f0c96e', hint: 'Sentez la pression abdominale' },
+      { name: 'Expirez',   dur: 6, color: '#6ef0b8', hint: 'Ventre rentre, lèvres pincées' },
+    ],
+    cycles: 8,
+  },
+  {
+    id: 'parole',
+    name: '🗣️ Pré-parole (2-2-5)',
+    title: 'Souffle de parole',
+    desc: 'Technique spécifique anti-bégaiement : parlez sur la fin de l\'expiration contrôlée. Entraîne à démarrer doux.',
+    phases: [
+      { name: 'Inspirez',  dur: 2, color: '#6ec6f0', hint: 'Rapide et profond' },
+      { name: 'Retenez',   dur: 2, color: '#f0c96e', hint: 'Préparez votre phrase' },
+      { name: 'Expirez',   dur: 5, color: '#6ef0b8', hint: 'Parlez sur ce souffle dès le 3e' },
+    ],
+    cycles: 10,
+  },
+  {
+    id: 'alternate',
+    name: '🌬️ Narine alternée',
+    title: 'Respiration alternée',
+    desc: 'Issue du yoga, cette technique équilibre les deux hémisphères cérébraux et apaise avant une prise de parole.',
+    phases: [
+      { name: 'Narine D →',  dur: 4, color: '#6ec6f0', hint: 'Bouchez la narine gauche' },
+      { name: 'Retenez',     dur: 2, color: '#f0c96e', hint: 'Les deux bouchées' },
+      { name: '→ Narine G',  dur: 4, color: '#6ef0b8', hint: 'Bouchez la narine droite' },
+      { name: 'Retenez',     dur: 2, color: '#f07e6e', hint: 'Les deux bouchées' },
+    ],
+    cycles: 6,
+  },
+  {
+    id: 'resonant',
+    name: '🎵 Résonante (5-5)',
+    title: 'Respiration résonante',
+    desc: 'Rythme de 6 respirations par minute, idéal pour synchroniser parole et souffle. Très efficace pour la fluidité.',
+    phases: [
+      { name: 'Inspirez',  dur: 5, color: '#6ec6f0', hint: 'Régulier et profond' },
+      { name: 'Expirez',   dur: 5, color: '#6ef0b8', hint: 'Aussi long que l\'inspiration' },
+    ],
+    cycles: 12,
+  },
+];
+
+// ── AUDIO ──
+let audioCtx = null;
+let soundEnabled = true;
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+// Gentle transition tones per phase
+const PHASE_TONES = {
+  'Inspirez':    { freq: 220, type: 'sine',     dur: 0.6, vol: 0.18 },
+  'Retenez':     { freq: 330, type: 'triangle', dur: 0.4, vol: 0.10 },
+  'Expirez':     { freq: 165, type: 'sine',     dur: 0.8, vol: 0.15 },
+  'Pause':       { freq: 110, type: 'triangle', dur: 0.5, vol: 0.08 },
+  'Narine D →':  { freq: 247, type: 'sine',     dur: 0.5, vol: 0.14 },
+  '→ Narine G':  { freq: 196, type: 'sine',     dur: 0.5, vol: 0.14 },
+};
+
+function playTransitionSound(phaseName) {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getCtx();
+    const tone = PHASE_TONES[phaseName] || { freq: 200, type: 'sine', dur: 0.5, vol: 0.12 };
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    // Soft fade in/out
+    osc.type = tone.type;
+    osc.frequency.value = tone.freq;
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(tone.vol, ctx.currentTime + 0.08);
+    gain.gain.setValueAtTime(tone.vol, ctx.currentTime + tone.dur - 0.1);
+    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + tone.dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + tone.dur);
+  } catch(e) {}
+}
+
+function playTickSound() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 440;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.04, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.06);
+  } catch(e) {}
+}
+
+function playCompleteSound() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getCtx();
+    [261.6, 329.6, 392.0, 523.2].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      const t = ctx.currentTime + i * 0.18;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.15, t + 0.05);
+      gain.gain.linearRampToValueAtTime(0, t + 0.4);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.45);
+    });
+  } catch(e) {}
+}
+
+// ── STATE ──
+let currentExIdx = 0;
+let isRunning = false;
+let phaseIdx = 0;
+let phaseRemaining = 0;
+let cyclesDone = 0;
+let totalSeconds = 0;
+let mainInterval = null;
+let timerInterval = null;
+
+// ── RENDER SELECTOR ──
+function renderSelector() {
+  const sel = document.getElementById('exSelector');
+  sel.innerHTML = '';
+  EXERCISES.forEach((ex, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'ex-btn' + (i === currentExIdx ? ' active' : '');
+    btn.textContent = ex.name;
+    btn.style.setProperty('--active-color', ex.phases[0].color);
+    if (i === currentExIdx) {
+      btn.style.background = ex.phases[0].color;
+      btn.style.borderColor = ex.phases[0].color;
+      btn.style.color = '#060810';
+    }
+    btn.addEventListener('click', () => { selectExercise(i); });
+    sel.appendChild(btn);
+  });
+}
+
+function selectExercise(idx) {
+  if (isRunning) stopSession();
+  currentExIdx = idx;
+  phaseIdx = 0;
+  cyclesDone = 0;
+  renderSelector();
+  renderInstructionCard();
+  renderPhaseStrip();
+  renderCycleDots();
+  resetOrb();
+}
+
+// ── INSTRUCTION CARD ──
+function renderInstructionCard() {
+  const ex = EXERCISES[currentExIdx];
+  document.getElementById('instrTitle').textContent = ex.title;
+  document.getElementById('instrDesc').textContent = ex.desc;
+
+  const phases = document.getElementById('instrPhases');
+  phases.innerHTML = ex.phases.map(p =>
+    `<span class="phase-tag" style="color:${p.color}">
+      <span class="phase-dot"></span>${p.name} ${p.dur}s
+    </span>`
+  ).join('');
+}
+
+// ── PHASE STRIP ──
+function renderPhaseStrip() {
+  const ex = EXERCISES[currentExIdx];
+  const total = ex.phases.reduce((s, p) => s + p.dur, 0);
+  const strip = document.getElementById('phaseStrip');
+  strip.innerHTML = ex.phases.map((p, i) =>
+    `<div class="phase-seg" data-phase="${i}"
+      style="width:${(p.dur/total)*100}%; background:${p.color}"></div>`
+  ).join('');
+}
+
+function updatePhaseStrip(currentPhase) {
+  document.querySelectorAll('.phase-seg').forEach((seg, i) => {
+    seg.classList.toggle('active', i === currentPhase);
+    seg.classList.toggle('done', i < currentPhase);
+  });
+}
+
+// ── CYCLE DOTS ──
+function renderCycleDots() {
+  const ex = EXERCISES[currentExIdx];
+  const dots = document.getElementById('cycleDots');
+  dots.innerHTML = Array.from({ length: ex.cycles }, (_, i) =>
+    `<div class="cycle-dot" id="cdot-${i}"></div>`
+  ).join('');
+}
+
+function updateCycleDots() {
+  for (let i = 0; i < cyclesDone; i++) {
+    const d = document.getElementById(`cdot-${i}`);
+    if (d) d.classList.add('done');
+  }
+}
+
+// ── ORB ──
+const ARC_LEN = 804; // 2 * π * 128
+
+function resetOrb() {
+  document.getElementById('phaseLabel').textContent = 'Prêt';
+  document.getElementById('countdown').textContent = '—';
+  document.getElementById('phaseInstruction').textContent = 'Appuyez sur ▶ pour commencer';
+  document.getElementById('arcProgress').style.strokeDashoffset = ARC_LEN;
+  document.getElementById('arcProgress').style.stroke = '#6ec6f0';
+  setOrbColor('#6ec6f0');
+  document.getElementById('orb').style.transform = 'scale(1)';
+  updatePhaseStrip(-1);
+}
+
+function setOrbColor(color) {
+  const orb = document.getElementById('orb');
+  const arc = document.getElementById('arcProgress');
+  const ripples = document.querySelectorAll('.ripple');
+  arc.style.stroke = color;
+  ripples.forEach(r => r.style.color = color);
+  document.getElementById('phaseLabel').style.color = color;
+  document.getElementById('countdown').style.color = color;
+
+  // Ambient glow
+  document.getElementById('ambient').style.background =
+    `radial-gradient(ellipse at 50% 35%, ${color}0a 0%, transparent 65%)`;
+}
+
+function animateOrbPhase(phase, totalDur, remaining) {
+  const orb = document.getElementById('orb');
+  const arc = document.getElementById('arcProgress');
+
+  // Scale orb
+  if (phase.name === 'Inspirez' || phase.name.includes('Narine')) {
+    const scaleT = 1 + 0.18 * (1 - remaining / totalDur);
+    orb.style.transform = `scale(${scaleT.toFixed(3)})`;
+  } else if (phase.name === 'Expirez' || phase.name === '→ Narine G') {
+    const scaleT = 1.18 - 0.18 * (1 - remaining / totalDur);
+    orb.style.transform = `scale(${scaleT.toFixed(3)})`;
+  } else {
+    // hold — subtle pulse
+    const pulse = 1 + 0.02 * Math.sin(Date.now() / 400);
+    orb.style.transform = `scale(${pulse.toFixed(3)})`;
+  }
+
+  // Arc progress
+  const progress = 1 - remaining / totalDur;
+  arc.style.strokeDashoffset = ARC_LEN * (1 - progress);
+}
+
+// ── SESSION ──
+function startSession() {
+  isRunning = true;
+  phaseIdx = 0;
+  cyclesDone = 0;
+  totalSeconds = 0;
+  renderCycleDots();
+  document.getElementById('playBtn').textContent = '⏸';
+  document.getElementById('playBtn').classList.add('running');
+  startPhase();
+
+  timerInterval = setInterval(() => {
+    totalSeconds++;
+    updateSessionInfo();
+  }, 1000);
+}
+
+function stopSession() {
+  isRunning = false;
+  clearInterval(mainInterval);
+  clearInterval(timerInterval);
+  mainInterval = null;
+  timerInterval = null;
+  document.getElementById('playBtn').textContent = '▶';
+  document.getElementById('playBtn').classList.remove('running');
+  resetOrb();
+}
+
+function startPhase() {
+  const ex = EXERCISES[currentExIdx];
+  const phase = ex.phases[phaseIdx];
+  phaseRemaining = phase.dur;
+
+  document.getElementById('phaseLabel').textContent = phase.name.toUpperCase();
+  document.getElementById('countdown').textContent = phaseRemaining;
+  document.getElementById('phaseInstruction').textContent = phase.hint;
+  setOrbColor(phase.color);
+  updatePhaseStrip(phaseIdx);
+
+  // Reset arc
+  document.getElementById('arcProgress').style.strokeDashoffset = ARC_LEN;
+
+  // Play transition sound
+  playTransitionSound(phase.name);
+
+  clearInterval(mainInterval);
+  mainInterval = setInterval(() => {
+    // Animate orb continuously
+    animateOrbPhase(phase, phase.dur, phaseRemaining);
+
+    phaseRemaining--;
+
+    if (phaseRemaining >= 0) {
+      document.getElementById('countdown').textContent = phaseRemaining + 1;
+      // Arc
+      const progress = (phase.dur - phaseRemaining) / phase.dur;
+      document.getElementById('arcProgress').style.strokeDashoffset = ARC_LEN * (1 - progress);
+      // Subtle tick in last 3s
+      if (phaseRemaining < 3) playTickSound();
+    }
+
+    if (phaseRemaining < 0) {
+      // Move to next phase
+      phaseIdx++;
+      if (phaseIdx >= ex.phases.length) {
+        // Cycle complete
+        phaseIdx = 0;
+        cyclesDone++;
+        updateCycleDots();
+
+        if (cyclesDone >= ex.cycles) {
+          sessionComplete();
+          return;
+        }
+      }
+      startPhase();
+    }
+  }, 1000);
+}
+
+function sessionComplete() {
+  clearInterval(mainInterval);
+  clearInterval(timerInterval);
+  mainInterval = null;
+  timerInterval = null;
+  isRunning = false;
+
+  document.getElementById('playBtn').textContent = '▶';
+  document.getElementById('playBtn').classList.remove('running');
+  document.getElementById('phaseLabel').textContent = 'TERMINÉ';
+  document.getElementById('countdown').textContent = '✓';
+  document.getElementById('phaseInstruction').textContent = 'Bravo ! Session complète.';
+  setOrbColor('#6ef0b8');
+  document.getElementById('orb').style.transform = 'scale(1)';
+  document.getElementById('arcProgress').style.strokeDashoffset = 0;
+  updatePhaseStrip(999);
+
+  // Flash
+  const flash = document.getElementById('completeFlash');
+  flash.classList.add('show');
+  setTimeout(() => flash.classList.remove('show'), 600);
+
+  playCompleteSound();
+
+  // Tips rotation
+  const tips = [
+    'Excellent ! Votre diaphragme est maintenant activé. C\'est le moment idéal pour pratiquer la parole.',
+    'Bien joué ! Enchaînez maintenant avec 5 minutes de lecture à voix haute.',
+    'Session complète. Prenez 30 secondes de silence avant de reprendre la parole.',
+    'Bravo ! Cette technique, pratiquée 2×/jour, réduit significativement les tensions laryngées.',
+  ];
+  document.getElementById('tipBox').innerHTML =
+    `<strong>💡 </strong>${tips[Math.floor(Math.random() * tips.length)]}`;
+
+  updateSessionInfo();
+}
+
+function updateSessionInfo() {
+  const ex = EXERCISES[currentExIdx];
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  document.getElementById('sessionInfo').textContent =
+    `${cyclesDone}/${ex.cycles} cycles · ${m}:${s.toString().padStart(2,'0')}`;
+}
+
+// ── EVENTS ──
+document.getElementById('playBtn').addEventListener('click', () => {
+  if (isRunning) stopSession();
+  else startSession();
+});
+
+document.getElementById('prevEx').addEventListener('click', () => {
+  selectExercise((currentExIdx - 1 + EXERCISES.length) % EXERCISES.length);
+});
+
+document.getElementById('nextEx').addEventListener('click', () => {
+  selectExercise((currentExIdx + 1) % EXERCISES.length);
+});
+
+document.getElementById('soundToggle').addEventListener('click', function() {
+  soundEnabled = !soundEnabled;
+  this.classList.toggle('on', soundEnabled);
+});
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); document.getElementById('playBtn').click(); }
+  if (e.code === 'ArrowLeft') selectExercise((currentExIdx - 1 + EXERCISES.length) % EXERCISES.length);
+  if (e.code === 'ArrowRight') selectExercise((currentExIdx + 1) % EXERCISES.length);
+});
+
+// ── INIT ──
+selectExercise(0);
+</script>
+</body>
+</html>
